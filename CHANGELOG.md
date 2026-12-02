@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Bumped transitive `cross-spawn` 7.0.6 to 7.1.2 ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m); critical): cross-spawn: Command injection on Windows when spawning batch files. Lockfile only (automated audit fix).
+
 ## [1.0.1] - 2026-11-13
 
 Stable 1.0.1, so `latest` moves from 1.0.0 to 1.0.1. It graduates 1.0.1-beta.1 (see its **Security** entries below) and adds two dependency fixes. No tool behaviour changes.
