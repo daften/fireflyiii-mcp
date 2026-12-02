@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The nightly integration tests pass again on Firefly III 6.7.12. That release made `php artisan correction:create-group-memberships` a no-op, so `scripts/ci-create-token.sh` left the CI user without a user group and every API call returned a 500. The script now creates the membership through Firefly's own `HandlesUserRegistrationTrait`, fails if the user still has no group, and prints the bootstrap output when it fails. The piggy bank update integration test runs on SQLite again, since 6.7.12 fixes the `bcsub()` 500 it was skipped for ([firefly-iii#13063](https://github.com/firefly-iii/firefly-iii/issues/13063)).
+### Security
+
+- Bumped transitive `cross-spawn` 7.0.6 to 7.1.2 ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m); critical): cross-spawn: Command injection on Windows when spawning batch files. Lockfile only (automated audit fix).
 
 ## [1.0.1] - 2026-11-13
 
