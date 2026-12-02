@@ -71,6 +71,31 @@ describe('createBill', () => {
     });
     expect(mockClient.post).toHaveBeenCalledWith('/bills', expect.objectContaining({ name: 'Netflix' }));
   });
+
+  it('sends skip when provided', async () => {
+    mockClient.post = vi.fn().mockResolvedValueOnce(billSingleFixture);
+    await createBill(mockClient, {
+      name: 'Car insurance',
+      amount_min: '900.00',
+      amount_max: '900.00',
+      date: '2026-03-01',
+      repeat_freq: 'yearly',
+      skip: 1,
+    });
+    expect(mockClient.post).toHaveBeenCalledWith('/bills', expect.objectContaining({ repeat_freq: 'yearly', skip: 1 }));
+  });
+
+  it('accepts only a non-negative integer skip in the create_bill and update_bill schemas', () => {
+    const { server, toolConfigs } = createMockServer();
+    registerBillTools(server, {} as FireflyClient);
+    for (const tool of ['create_bill', 'update_bill']) {
+      const skip = toolConfigs.get(tool)!.inputSchema.skip;
+      expect(skip.safeParse(0).success).toBe(true);
+      expect(skip.safeParse(2).success).toBe(true);
+      expect(skip.safeParse(-1).success).toBe(false);
+      expect(skip.safeParse(1.5).success).toBe(false);
+    }
+  });
   it('returns unwrapped single', async () => {
     mockClient.post = vi.fn().mockResolvedValueOnce(billSingleFixture);
     const result = await createBill(mockClient, {
@@ -96,6 +121,12 @@ describe('updateBill', () => {
     mockClient.put = vi.fn().mockResolvedValueOnce(billSingleFixture);
     await updateBill(mockClient, '2', { name: 'Netflix Premium' });
     expect(mockClient.put).toHaveBeenCalledWith('/bills/2', { name: 'Netflix Premium' });
+  });
+
+  it('sends skip, so a yearly bill can recur every second year', async () => {
+    mockClient.put = vi.fn().mockResolvedValueOnce(billSingleFixture);
+    await updateBill(mockClient, '2', { skip: 1 });
+    expect(mockClient.put).toHaveBeenCalledWith('/bills/2', { skip: 1 });
   });
 });
 

@@ -759,3 +759,85 @@ describe('foreign currency guidance', () => {
     }
   });
 });
+
+describe('bill links', () => {
+  it('createTransaction sends bill_id or bill_name on the split', async () => {
+    mockClient.post = vi.fn().mockResolvedValueOnce(writeSingleFixture);
+    await createTransaction(mockClient, {
+      type: 'withdrawal',
+      date: '2026-03-01',
+      amount: '900.00',
+      description: 'Car insurance',
+      source_id: '1',
+      bill_id: '4',
+    });
+    expect(vi.mocked(mockClient.post).mock.calls[0][1]).toMatchObject({ transactions: [{ bill_id: '4' }] });
+
+    mockClient.post = vi.fn().mockResolvedValueOnce(writeSingleFixture);
+    await createTransaction(mockClient, {
+      type: 'withdrawal',
+      date: '2026-03-01',
+      amount: '900.00',
+      description: 'Car insurance',
+      source_id: '1',
+      bill_name: 'Car insurance',
+    });
+    const split = (vi.mocked(mockClient.post).mock.calls[0][1] as { transactions: Record<string, unknown>[] })
+      .transactions[0];
+    expect(split.bill_name).toBe('Car insurance');
+    expect(split).not.toHaveProperty('bill_id');
+  });
+
+  it('updateTransaction links only the chosen split to the bill', async () => {
+    mockClient.get = vi.fn().mockResolvedValueOnce(
+      groupFixture(
+        '7',
+        [
+          ['20', 'split A', '10.00'],
+          ['21', 'split B', '20.00'],
+        ],
+        'Shop',
+      ),
+    );
+    mockClient.put = vi.fn().mockResolvedValueOnce(writeSingleFixture);
+    await updateTransaction(mockClient, '7', { transaction_journal_id: '21', bill_id: '4' });
+    expect(mockClient.put).toHaveBeenCalledWith('/transactions/7', {
+      apply_rules: true,
+      fire_webhooks: true,
+      group_title: 'Shop',
+      transactions: [{ transaction_journal_id: '20' }, { transaction_journal_id: '21', bill_id: '4' }],
+    });
+  });
+
+  it('createSplitTransaction keeps bill_id per split', async () => {
+    mockClient.post = vi.fn().mockResolvedValueOnce(writeSingleFixture);
+    await createSplitTransaction(mockClient, {
+      type: 'withdrawal',
+      date: '2026-03-01',
+      source_id: '1',
+      group_title: 'Insurance',
+      splits: [
+        { amount: '900.00', description: 'Car insurance', bill_id: '4' },
+        { amount: '15.00', description: 'Admin fee' },
+      ],
+    });
+    const { transactions } = vi.mocked(mockClient.post).mock.calls[0][1] as { transactions: Record<string, unknown>[] };
+    expect(transactions[0].bill_id).toBe('4');
+    expect(transactions[1]).not.toHaveProperty('bill_id');
+  });
+
+  it('exposes bill_id and bill_name on every transaction write tool that takes a split', () => {
+    const { server, toolConfigs } = createMockServer();
+    registerTransactionTools(server, {} as FireflyClient);
+    for (const tool of ['create_transaction', 'update_transaction']) {
+      expect(toolConfigs.get(tool)!.inputSchema).toHaveProperty('bill_id');
+      expect(toolConfigs.get(tool)!.inputSchema).toHaveProperty('bill_name');
+    }
+    const splits = toolConfigs.get('create_split_transaction')!.inputSchema.splits as z.ZodArray<
+      z.ZodObject<z.ZodRawShape>
+    >;
+    const splitItem = splits.element.shape;
+    expect(splitItem).toHaveProperty('bill_id');
+    expect(splitItem).toHaveProperty('bill_name');
+  });
+});

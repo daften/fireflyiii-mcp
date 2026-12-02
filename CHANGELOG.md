@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `create_bill` and `update_bill` take `skip`, the number of periods to skip between payments, so a bill paid every second year is `repeat_freq: yearly` with `skip: 1` instead of a yearly bill that expects a payment that never comes ([#185](https://github.com/daften/fireflyiii-mcp/issues/185)).
+- `create_transaction`, `update_transaction` and each split of `create_split_transaction` take `bill_id` or `bill_name`, so a payment the bill's rules did not match can be linked to its bill and the bill shows as paid. On `update_transaction` it follows the per-split rule (`transaction_journal_id` for split transactions) ([#185](https://github.com/daften/fireflyiii-mcp/issues/185)).
+
 ### Fixed
 
 - The nightly integration tests pass again on Firefly III 6.7.12. That release made `php artisan correction:create-group-memberships` a no-op, so `scripts/ci-create-token.sh` left the CI user without a user group and every API call returned a 500. The script now creates the membership through Firefly's own `HandlesUserRegistrationTrait`, fails if the user still has no group, and prints the bootstrap output when it fails. The piggy bank update integration test runs on SQLite again, since 6.7.12 fixes the `bcsub()` 500 it was skipped for ([firefly-iii#13063](https://github.com/firefly-iii/firefly-iii/issues/13063)).
