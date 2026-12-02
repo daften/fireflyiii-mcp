@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FireflyClient } from '../client.js';
 import { createAccount, deleteAccount, fetchAccount, fetchAccounts, updateAccount } from '../tools/accounts.js';
-import { createBill, deleteBill } from '../tools/bills.js';
+import { createBill, deleteBill, updateBill } from '../tools/bills.js';
 import {
   createBudget,
   createBudgetLimit,
@@ -407,6 +407,34 @@ describe.skipIf(SKIP)('Integration: Firefly III live connection', () => {
       const group = groups.data.find((g) => g.title === title);
       expect(group).toBeDefined();
       cleanup.push(() => deleteObjectGroup(client, group!.id));
+    });
+
+    it('bills store skip, and a withdrawal can be linked to a bill by bill_id (#185)', async () => {
+      const bill = await createBill(client, {
+        name: `${run} biennial`,
+        amount_min: '90',
+        amount_max: '110',
+        date: today,
+        repeat_freq: 'yearly',
+        skip: 1,
+        currency_code: 'EUR',
+      });
+      cleanup.push(() => deleteBill(client, bill.id));
+      expect(Number(bill.skip)).toBe(1);
+      expect(Number((await updateBill(client, bill.id, { skip: 2 })).skip)).toBe(2);
+
+      const payment = await createTransaction(client, {
+        type: 'withdrawal',
+        date: today,
+        amount: '100',
+        description: `${run} unmatched payment`,
+        source_id: accounts.checking,
+        destination_id: accounts.shop,
+        currency_code: 'EUR',
+      });
+      await updateTransaction(client, payment.id, { bill_id: bill.id });
+      const [split] = (await fetchTransaction(client, payment.id)).transactions as Array<{ bill_id: string | null }>;
+      expect(String(split.bill_id)).toBe(String(bill.id));
     });
 
     it('the asset-account filter on insight tools narrows the result', async () => {
