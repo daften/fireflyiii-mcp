@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Bumped transitive `cross-spawn` 7.0.6 to 7.1.2 ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m); critical): cross-spawn: Command injection on Windows when spawning batch files. Lockfile only (automated audit fix).
+- Bumped transitive `hono` 4.13.18 to 4.13.24 ([GHSA-656w-x92q-369m](https://github.com/advisories/GHSA-656w-x92q-369m), [GHSA-586x-c76g-h528](https://github.com/advisories/GHSA-586x-c76g-h528), [GHSA-mhwf-w6q6-q58w](https://github.com/advisories/GHSA-mhwf-w6q6-q58w)) and `@hono/node-server` 2.1.8 to 2.1.11 ([GHSA-8wcc-wqxr-28qp](https://github.com/advisories/GHSA-8wcc-wqxr-28qp), [GHSA-qhm2-7mpr-ghjp](https://github.com/advisories/GHSA-qhm2-7mpr-ghjp)). Lockfile only.
+- Bumped transitive `express-rate-limit` 8.5.2 to 8.7.6 ([GHSA-cppf-2hm6-mrvm](https://github.com/advisories/GHSA-cppf-2hm6-mrvm), CVE-2026-126204). Lockfile only.
+- Bumped dev-only `vite` 8.3.4 to 8.4.2 (AIKIDO-2026-137384; used by vitest and vitepress, not shipped). Lockfile only.
 
 ## [1.0.1] - 2026-11-13
 
