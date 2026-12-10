@@ -39,6 +39,13 @@ const GROUP_ID_HINT = `update_transaction and delete_transaction take ${GROUP_VS
 const groupIdField = (verb: string): string =>
   `Transaction group ID — ${GROUP_VS_JOURNAL_ID}. That is usually an adjacent number, so the wrong one silently ${verb} a different transaction.`;
 
+// Firefly III links a split to a bill by either field. Linking marks the bill as paid for that
+// period even when the bill's own rules did not match the payment.
+const BILL_ID_HINT =
+  'Bill ID to link this payment to, so the bill shows as paid — use get_bills to find valid IDs. Use either bill_id or bill_name. Only withdrawals are linked to bills.';
+const BILL_NAME_HINT =
+  'Bill name to link this payment to, as an alternative to bill_id. Use either bill_id or bill_name.';
+
 export async function fetchTransactions(
   client: FireflyClient,
   params: {
@@ -82,6 +89,8 @@ export async function createTransaction(
     destination_id?: string;
     category_name?: string;
     budget_id?: string;
+    bill_id?: string;
+    bill_name?: string;
     currency_code?: string;
     foreign_amount?: string;
     foreign_currency_code?: string;
@@ -99,6 +108,8 @@ export async function createTransaction(
   if (params.destination_id !== undefined) split.destination_id = params.destination_id;
   if (params.category_name !== undefined) split.category_name = params.category_name;
   if (params.budget_id !== undefined) split.budget_id = params.budget_id;
+  if (params.bill_id !== undefined) split.bill_id = params.bill_id;
+  if (params.bill_name !== undefined) split.bill_name = params.bill_name;
   if (params.currency_code !== undefined) split.currency_code = params.currency_code;
   if (params.foreign_amount !== undefined) split.foreign_amount = params.foreign_amount;
   if (params.foreign_currency_code !== undefined) split.foreign_currency_code = params.foreign_currency_code;
@@ -177,6 +188,8 @@ export async function updateTransaction(
     destination_id?: string;
     category_name?: string;
     budget_id?: string;
+    bill_id?: string;
+    bill_name?: string;
     currency_code?: string;
     foreign_amount?: string | null;
     foreign_currency_code?: string;
@@ -336,6 +349,8 @@ export async function createSplitTransaction(
       description: string;
       category_name?: string;
       budget_id?: string;
+      bill_id?: string;
+      bill_name?: string;
       tags?: string[];
       notes?: string;
     }>;
@@ -355,6 +370,8 @@ export async function createSplitTransaction(
     if (split.foreign_amount !== undefined) item.foreign_amount = split.foreign_amount;
     if (split.category_name !== undefined) item.category_name = split.category_name;
     if (split.budget_id !== undefined) item.budget_id = split.budget_id;
+    if (split.bill_id !== undefined) item.bill_id = split.bill_id;
+    if (split.bill_name !== undefined) item.bill_name = split.bill_name;
     if (split.tags !== undefined) item.tags = split.tags;
     if (split.notes !== undefined) item.notes = split.notes;
     return item;
@@ -434,6 +451,8 @@ export function registerTransactionTools(server: McpServer, client: FireflyClien
         destination_id: z.string().optional().describe('Destination account ID (required for deposits and transfers)'),
         category_name: z.string().optional().describe(`Category name to assign. ${CATEGORY_NAME_HINT}`),
         budget_id: z.string().optional().describe('Budget ID — use get_budgets to find valid IDs'),
+        bill_id: z.string().optional().describe(BILL_ID_HINT),
+        bill_name: z.string().optional().describe(BILL_NAME_HINT),
         currency_code: z.string().optional().describe('Currency code (e.g. EUR, USD). Defaults to account currency.'),
         foreign_amount: z.string().optional().describe(FOREIGN_AMOUNT_HINT),
         foreign_currency_code: z.string().optional().describe(FOREIGN_CURRENCY_CODE_HINT),
@@ -470,6 +489,8 @@ export function registerTransactionTools(server: McpServer, client: FireflyClien
         destination_id: z.string().optional().describe('Destination account ID'),
         category_name: z.string().optional().describe(`Category name. ${CATEGORY_NAME_HINT}`),
         budget_id: z.string().optional().describe('Budget ID'),
+        bill_id: z.string().optional().describe(BILL_ID_HINT),
+        bill_name: z.string().optional().describe(BILL_NAME_HINT),
         currency_code: z.string().optional().describe('Currency code (e.g. EUR, USD)'),
         foreign_amount: z
           .string()
@@ -558,6 +579,8 @@ export function registerTransactionTools(server: McpServer, client: FireflyClien
               description: z.string().describe('Description for this split'),
               category_name: z.string().optional().describe(`Category name. ${CATEGORY_NAME_HINT}`),
               budget_id: z.string().optional().describe('Budget ID — use get_budgets to find valid IDs'),
+              bill_id: z.string().optional().describe(BILL_ID_HINT),
+              bill_name: z.string().optional().describe(BILL_NAME_HINT),
               tags: z.array(z.string()).optional().describe('Tags'),
               notes: z.string().optional().describe('Notes'),
             }),

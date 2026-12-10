@@ -13,6 +13,14 @@ import type { QueryParams } from '../types.js';
 import { DELETE_ANNOTATIONS, READ_ANNOTATIONS, UPDATE_ANNOTATIONS, WRITE_ANNOTATIONS } from './_annotations.js';
 import { dateSchema, defineTool, idSchema } from './_helpers.js';
 
+const skipSchema = z
+  .number()
+  .int()
+  .min(0)
+  .describe(
+    'Periods to skip between payments (default 0). 1 with repeat_freq yearly means every two years; 1 with monthly means every other month.',
+  );
+
 export async function fetchBills(
   client: FireflyClient,
   params: { start?: string; end?: string; page?: number; limit?: number },
@@ -32,6 +40,7 @@ export async function createBill(
     amount_max: string;
     date: string;
     repeat_freq: 'weekly' | 'monthly' | 'quarterly' | 'half-year' | 'yearly';
+    skip?: number;
     currency_code?: string;
     end_date?: string;
     active?: boolean;
@@ -52,6 +61,7 @@ export async function updateBill(
     amount_max?: string;
     date?: string;
     repeat_freq?: 'weekly' | 'monthly' | 'quarterly' | 'half-year' | 'yearly';
+    skip?: number;
     currency_code?: string;
     end_date?: string;
     active?: boolean;
@@ -117,6 +127,7 @@ export function registerBillTools(server: McpServer, client: FireflyClient): voi
         amount_max: z.string().describe('Maximum expected amount as a number string'),
         date: dateSchema.describe('Bill start date (YYYY-MM-DD)'),
         repeat_freq: z.enum(['weekly', 'monthly', 'quarterly', 'half-year', 'yearly']).describe('Repeat frequency'),
+        skip: skipSchema.optional(),
         currency_code: z.string().optional().describe('Currency code (e.g. EUR, USD)'),
         end_date: dateSchema.optional().describe('End date for the bill (YYYY-MM-DD)'),
         active: z.boolean().optional().describe('Whether the bill is active'),
@@ -148,6 +159,7 @@ export function registerBillTools(server: McpServer, client: FireflyClient): voi
           .enum(['weekly', 'monthly', 'quarterly', 'half-year', 'yearly'])
           .optional()
           .describe('Repeat frequency'),
+        skip: skipSchema.optional(),
         currency_code: z.string().optional().describe('Currency code (e.g. EUR, USD)'),
         end_date: dateSchema.optional().describe('End date (YYYY-MM-DD)'),
         active: z.boolean().optional().describe('Whether the bill is active'),

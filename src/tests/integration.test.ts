@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FireflyClient } from '../client.js';
 import { createAccount, deleteAccount, fetchAccount, fetchAccounts, updateAccount } from '../tools/accounts.js';
-import { createBill, deleteBill } from '../tools/bills.js';
+import { createBill, deleteBill, updateBill } from '../tools/bills.js';
 import {
   createBudget,
   createBudgetLimit,
@@ -16,7 +16,7 @@ import { fetchCurrencies } from '../tools/currencies.js';
 import { deleteObjectGroup, fetchObjectGroups } from '../tools/object-groups.js';
 import { createPiggyBank, deletePiggyBank, updatePiggyBank } from '../tools/piggy-banks.js';
 import { createRecurrence, deleteRecurrence, updateRecurrence } from '../tools/recurring.js';
-import { fetchAbout, fetchNetWorth, fetchSummary, fetchTags, registerReportTools } from '../tools/reports.js';
+import { fetchNetWorth, fetchSummary, fetchTags, registerReportTools } from '../tools/reports.js';
 import { createRule, createRuleGroup, deleteRuleGroup } from '../tools/rules.js';
 import {
   bulkUpdateTransactions,
@@ -268,10 +268,7 @@ describe.skipIf(SKIP)('Integration: Firefly III live connection', () => {
     type Split = { transaction_journal_id: string; description: string; amount: string; notes?: string | null };
     const splitsOf = (group: Record<string, unknown>) => group.transactions as Split[];
 
-    let dbDriver = '';
-
     beforeAll(async () => {
-      dbDriver = ((await fetchAbout(client)) as { data: { driver: string } }).data.driver;
       const asset = async (name: string, opening: string) =>
         (
           await createAccount(client, {
@@ -378,11 +375,7 @@ describe.skipIf(SKIP)('Integration: Firefly III live connection', () => {
       expect(piggy.accounts as unknown[]).toHaveLength(2);
     });
 
-    it('update_piggy_bank changes one account and keeps the others linked', async (ctx) => {
-      // Firefly III 6.7.7 on SQLite (the CI container's database) answers every piggy bank
-      // current_amount update with a 500, "bcsub(): Argument #2 ($num2) must be of type string, int
-      // given", even for a single-account PUT this server never touches. MySQL and PostgreSQL work.
-      if (dbDriver === 'sqlite') ctx.skip();
+    it('update_piggy_bank changes one account and keeps the others linked', async () => {
       if (!piggyId) throw new Error('piggy bank was not created; see the create test above');
       const updated = await updatePiggyBank(client, piggyId, {
         accounts: [{ account_id: accounts.savings, current_amount: '40' }],
@@ -414,6 +407,34 @@ describe.skipIf(SKIP)('Integration: Firefly III live connection', () => {
       const group = groups.data.find((g) => g.title === title);
       expect(group).toBeDefined();
       cleanup.push(() => deleteObjectGroup(client, group!.id));
+    });
+
+    it('bills store skip, and a withdrawal can be linked to a bill by bill_id (#185)', async () => {
+      const bill = await createBill(client, {
+        name: `${run} biennial`,
+        amount_min: '90',
+        amount_max: '110',
+        date: today,
+        repeat_freq: 'yearly',
+        skip: 1,
+        currency_code: 'EUR',
+      });
+      cleanup.push(() => deleteBill(client, bill.id));
+      expect(Number(bill.skip)).toBe(1);
+      expect(Number((await updateBill(client, bill.id, { skip: 2 })).skip)).toBe(2);
+
+      const payment = await createTransaction(client, {
+        type: 'withdrawal',
+        date: today,
+        amount: '100',
+        description: `${run} unmatched payment`,
+        source_id: accounts.checking,
+        destination_id: accounts.shop,
+        currency_code: 'EUR',
+      });
+      await updateTransaction(client, payment.id, { bill_id: bill.id });
+      const [split] = (await fetchTransaction(client, payment.id)).transactions as Array<{ bill_id: string | null }>;
+      expect(String(split.bill_id)).toBe(String(bill.id));
     });
 
     it('the asset-account filter on insight tools narrows the result', async () => {
