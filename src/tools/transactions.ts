@@ -20,6 +20,7 @@ import {
   FOREIGN_AMOUNT_HINT,
   FOREIGN_CURRENCY_CODE_HINT,
   idSchema,
+  type ProgressReporter,
   parseId,
 } from './_helpers.js';
 import { fetchAccountTransactions } from './accounts.js';
@@ -262,6 +263,12 @@ export async function searchTransactions(
 export const BULK_UPDATE_DEFAULT_MAX = 50;
 export const BULK_UPDATE_HARD_MAX = 500;
 const BULK_SEARCH_PAGE_SIZE = 100;
+/**
+ * Groups updated at the same time. Each update is a GET plus a PUT that runs Firefly's rules and
+ * webhooks, about 1 s per transaction on a typical instance, so one at a time took 500 matches past
+ * the 5-minute timeout of common MCP clients (#193). Four keeps the load on Firefly III modest.
+ */
+export const BULK_UPDATE_CONCURRENCY = 4;
 
 export interface BulkUpdateResult {
   matched: number;
@@ -278,7 +285,9 @@ export interface BulkUpdateResult {
  * matched), and sending those back as-is would make Firefly delete the unmatched splits, so each
  * group is re-read in full and only the matched splits are changed (see buildGroupUpdate).
  *
- * Nothing is changed if the query matches more than `max_transactions` groups.
+ * Nothing is changed if the query matches more than `max_transactions` groups. Groups are updated
+ * {@link BULK_UPDATE_CONCURRENCY} at a time, and `reportProgress` is called after each one so that
+ * clients which reset their timeout on progress keep waiting. Results keep the search order.
  */
 export async function bulkUpdateTransactions(
   client: FireflyClient,
@@ -290,6 +299,7 @@ export async function bulkUpdateTransactions(
     notes?: string;
     max_transactions?: number;
   },
+  reportProgress: ProgressReporter = async () => {},
 ): Promise<BulkUpdateResult> {
   const changes = definedFields({
     category_name: params.category_name,
@@ -320,16 +330,34 @@ export async function bulkUpdateTransactions(
     if (result.data.length === 0 || !result.pagination || page >= result.pagination.totalPages) break;
   }
 
-  const outcome: BulkUpdateResult = { matched: matched.size, updated: [], failed: [] };
-  for (const [id, splitIds] of matched) {
-    try {
-      const group = await fetchGroupSplits(client, id);
-      await client.put(`/transactions/${id}`, buildGroupUpdate(group, splitIds, changes));
-      outcome.updated.push({ id, splits: [...splitIds] });
-    } catch (err) {
-      outcome.failed.push({ id, error: formatError(err) });
+  const entries = [...matched];
+  const total = entries.length;
+  const results: Array<{ ok: true } | { ok: false; error: string }> = new Array(total);
+  let next = 0;
+  let done = 0;
+  await reportProgress(0, total);
+  const worker = async () => {
+    while (next < total) {
+      const index = next++;
+      const [id, splitIds] = entries[index];
+      try {
+        const group = await fetchGroupSplits(client, id);
+        await client.put(`/transactions/${id}`, buildGroupUpdate(group, splitIds, changes));
+        results[index] = { ok: true };
+      } catch (err) {
+        results[index] = { ok: false, error: formatError(err) };
+      }
+      await reportProgress(++done, total);
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(BULK_UPDATE_CONCURRENCY, total) }, worker));
+
+  const outcome: BulkUpdateResult = { matched: total, updated: [], failed: [] };
+  entries.forEach(([id, splitIds], index) => {
+    const result = results[index];
+    if (result.ok) outcome.updated.push({ id, splits: [...splitIds] });
+    else outcome.failed.push({ id, error: result.error });
+  });
   return outcome;
 }
 
@@ -598,8 +626,7 @@ export function registerTransactionTools(server: McpServer, client: FireflyClien
     'bulk_update_transactions',
     {
       title: 'Bulk Update Transactions',
-      description:
-        'Set the category, budget, tags or notes on every transaction a search query matches (same syntax as search_transactions). Only the splits the query matches are changed. Run search_transactions with the same query first to check what will change: if the query matches more than max_transactions transactions, nothing is changed. Returns the updated and failed transaction IDs.',
+      description: `Set the category, budget, tags or notes on every transaction a search query matches (same syntax as search_transactions). Only the splits the query matches are changed. Run search_transactions with the same query first to check what will change: if the query matches more than max_transactions transactions, nothing is changed. Updates ${BULK_UPDATE_CONCURRENCY} transactions at a time, each taking about a second on a typical Firefly III, and sends progress notifications when the client asks for them. Returns the updated and failed transaction IDs.`,
       inputSchema: {
         query: z.string().describe('Search query to select transactions (same syntax as search_transactions)'),
         category_name: z
@@ -622,6 +649,6 @@ export function registerTransactionTools(server: McpServer, client: FireflyClien
       },
       annotations: WRITE_ANNOTATIONS,
     },
-    (params) => bulkUpdateTransactions(client, params),
+    (params, { reportProgress }) => bulkUpdateTransactions(client, params, reportProgress),
   );
 }
