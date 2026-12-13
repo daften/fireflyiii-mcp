@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `bulk_update_transactions` no longer runs past common client timeouts on large matches. It updated one transaction group at a time and sent nothing until the end, so at about 1 s per transaction a call with a few hundred matches hit a 5-minute client timeout while the server went on writing, and the caller lost the list of updated and failed IDs. It now updates 4 groups at a time and sends `notifications/progress` after each one when the request carries a `progressToken`; the result keeps the search order ([#193](https://github.com/daften/fireflyiii-mcp/issues/193)).
+
 ## [1.1.0] - 2026-12-11
 
 Bills can skip periods and transactions can be linked to a bill ([#185](https://github.com/daften/fireflyiii-mcp/issues/185)). Also ships dependency security fixes for `hono`, `@hono/node-server`, `express-rate-limit` and `cross-spawn`.
