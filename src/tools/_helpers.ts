@@ -21,6 +21,43 @@ type ToolConfig<Shape extends ToolShape> = {
   };
 };
 
+/** Reports progress on a long-running tool call: `progress` items done out of `total`. */
+export type ProgressReporter = (progress: number, total: number) => Promise<void>;
+
+/** What a tool handler can use besides its arguments. */
+export type ToolContext = {
+  /** Sends `notifications/progress`; a no-op when the request carried no `progressToken`. */
+  reportProgress: ProgressReporter;
+};
+
+type RequestExtra = {
+  _meta?: { progressToken?: string | number };
+  sendNotification?: (notification: {
+    method: 'notifications/progress';
+    params: { progressToken: string | number; progress: number; total: number };
+  }) => Promise<void>;
+};
+
+/**
+ * Builds the progress reporter for one tool call. MCP clients opt in by sending a `progressToken` in
+ * the request's `_meta`; without one nothing is sent. A failed notification (the client went away)
+ * is ignored, so it can never turn a write that succeeded into an error.
+ */
+export function createToolContext(extra: RequestExtra | undefined): ToolContext {
+  const token = extra?._meta?.progressToken;
+  const send = extra?.sendNotification;
+  if (token === undefined || !send) return { reportProgress: async () => {} };
+  return {
+    reportProgress: async (progress, total) => {
+      try {
+        await send({ method: 'notifications/progress', params: { progressToken: token, progress, total } });
+      } catch {
+        // Progress is advisory; the tool result still carries the outcome.
+      }
+    },
+  };
+}
+
 // The generic overload gives call sites handler args inferred from their inputSchema; the
 // implementation signature widens the config so the SDK's conditional ToolCallback type
 // resolves to a concrete function type (it stays deferred over an unresolved type parameter).
@@ -28,17 +65,17 @@ export function defineTool<Shape extends ToolShape>(
   server: McpServer,
   name: string,
   config: ToolConfig<Shape>,
-  fetch: (args: ToolArgs<Shape>) => Promise<unknown>,
+  fetch: (args: ToolArgs<Shape>, context: ToolContext) => Promise<unknown>,
 ): void;
 export function defineTool(
   server: McpServer,
   name: string,
   config: ToolConfig<ToolShape>,
-  fetch: (args: Record<string, unknown>) => Promise<unknown>,
+  fetch: (args: Record<string, unknown>, context: ToolContext) => Promise<unknown>,
 ): void {
-  server.registerTool(name, config, async (args: Record<string, unknown>) => {
+  server.registerTool(name, config, async (args: Record<string, unknown>, extra?: RequestExtra) => {
     try {
-      const result = await fetch(args);
+      const result = await fetch(args, createToolContext(extra));
       return {
         content: [
           {

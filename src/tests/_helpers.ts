@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { z } from 'zod';
 
-type Handler = (args: Record<string, unknown>) => Promise<unknown>;
+type Handler = (args: Record<string, unknown>, extra?: unknown) => Promise<unknown>;
 
 /** The registerTool config shape as the tools pass it, for tests that inspect schemas and annotations. */
 export type MockToolConfig = {
