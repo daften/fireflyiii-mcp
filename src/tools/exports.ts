@@ -5,15 +5,7 @@ import { READ_ANNOTATIONS } from './_annotations.js';
 import { dateSchema, defineTool } from './_helpers.js';
 
 type ExportEntity =
-  | 'transactions'
-  | 'accounts'
-  | 'bills'
-  | 'budgets'
-  | 'categories'
-  | 'tags'
-  | 'recurring'
-  | 'rules'
-  | 'piggy-banks';
+  'transactions' | 'accounts' | 'bills' | 'budgets' | 'categories' | 'tags' | 'recurring' | 'rules' | 'piggy-banks';
 
 // Exports are returned to the model as raw CSV text; past this size they cost more context than any
 // answer is worth (an undated export_transactions covers every transaction ever recorded).
