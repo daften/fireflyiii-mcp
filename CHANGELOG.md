@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-23
+
+### Security
+
+- chore(deps): Bump hono from 4.13.24 to 4.13.28 in the security-fixes group across 1 directory (automated security release)
+
 ## [1.1.0] - 2026-12-11
 
 Bills can skip periods and transactions can be linked to a bill ([#185](https://github.com/daften/fireflyiii-mcp/issues/185)). Also ships dependency security fixes for `hono`, `@hono/node-server`, `express-rate-limit` and `cross-spawn`.
@@ -354,7 +360,8 @@ First prerelease of 1.0. It is published to the `next` channel only, so `latest`
 - npm publish provenance via GitHub OIDC.
 - GitHub Release auto-created from the tag annotation on each `v*` tag push.
 
-[Unreleased]: https://github.com/daften/fireflyiii-mcp/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/daften/fireflyiii-mcp/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/daften/fireflyiii-mcp/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/daften/fireflyiii-mcp/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/daften/fireflyiii-mcp/compare/v1.0.1-beta.1...v1.0.1
 [1.0.1-beta.1]: https://github.com/daften/fireflyiii-mcp/compare/v1.0.0...v1.0.1-beta.1
